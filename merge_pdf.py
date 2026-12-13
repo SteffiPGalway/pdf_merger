@@ -26,11 +26,13 @@ def check_pdfs(input_dir: str) -> list:
     pdf_files = []
     for filename in os.listdir(input_dir):
         lower_filename = filename.lower()
-        if not lower_filename.endswith('.pdf'):
-            logging.warning("No PDF files found in the input directory.")
-        else:
+        file_path = os.path.join(input_dir, filename)
+        if lower_filename.endswith(".pdf") and os.path.isfile(file_path):
             pdf_files.append(filename)
-            logging.info(f"Found {len(pdf_files)} PDF files: {pdf_files}")
+    if not pdf_files:
+        logging.warning("No PDF files found in the input directory.")
+    else:
+        logging.info("Found %d PDF files.", len(pdf_files))
     return pdf_files
 
 def merge_pdfs(pdf_files: str, input_dir: str, output_dir: str, output_filename: str) -> None:
