@@ -141,3 +141,10 @@ cython_debug/
 
 # macOS
 .DS_Store
+
+# Privacy: keep PDF documents local
+*.[pP][dD][fF]
+
+# Local document processing directories
+/input/
+/output/
