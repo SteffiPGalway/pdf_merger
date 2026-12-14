@@ -1,6 +1,7 @@
 from pathlib import Path
+from unittest import result
 
-from merge_pdf import check_pdfs
+from privatepdf.discovery import check_pdfs
 
 
 def test_check_pdfs_ignores_directories_with_pdf_extension(
@@ -37,7 +38,10 @@ def test_check_pdfs_returns_only_pdf_files(tmp_path: Path) -> None:
     result = check_pdfs(tmp_path)
 
     # Assert
-    assert sorted(result) == ["document1.pdf", "document2.pdf"]
+    assert sorted(result) == [
+        tmp_path / "document1.pdf",
+        tmp_path / "document2.pdf",
+    ]
 
 
 def test_check_pdfs_is_case_insensitive(tmp_path: Path) -> None:
@@ -57,7 +61,9 @@ def test_check_pdfs_is_case_insensitive(tmp_path: Path) -> None:
     result = check_pdfs(tmp_path)
 
     # Assert
-    assert sorted(result) == sorted(filenames)
+    expected_paths = [tmp_path / filename for filename in filenames]
+
+    assert sorted(result) == sorted(expected_paths)
 
 
 def test_check_pdfs_returns_empty_list_for_empty_directory(

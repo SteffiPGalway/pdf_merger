@@ -1,6 +1,10 @@
-from PyPDF2 import PdfMerger
 import logging
 import os
+from pathlib import Path
+
+from PyPDF2 import PdfMerger
+
+from privatepdf.discovery import check_pdfs
 
 
 logging.basicConfig(
@@ -8,32 +12,10 @@ logging.basicConfig(
     level=logging.INFO,
     format='%(asctime)s - %(levelname)s - %(message)s')
 
-INPUT_DIR = 'input'
-OUTPUT_DIR = 'output'
-MERGED_FILE = 'merged.pdf'
+INPUT_DIR = Path("input")
+OUTPUT_DIR = "output"
+MERGED_FILE = "merged.pdf"
 
-
-def check_pdfs(input_dir: str) -> list:
-    '''
-    Checks if files in INPUR_DIR is a pdf file
-    Logs the number pdf files found in the directory
-    Args:
-        INPUT_DIR
-    Returns:
-        pdf_files (list)
-    '''
-
-    pdf_files = []
-    for filename in os.listdir(input_dir):
-        lower_filename = filename.lower()
-        file_path = os.path.join(input_dir, filename)
-        if lower_filename.endswith(".pdf") and os.path.isfile(file_path):
-            pdf_files.append(filename)
-    if not pdf_files:
-        logging.warning("No PDF files found in the input directory.")
-    else:
-        logging.info("Found %d PDF files.", len(pdf_files))
-    return pdf_files
 
 def merge_pdfs(pdf_files: str, input_dir: str, output_dir: str, output_filename: str) -> None:
     '''
@@ -67,9 +49,15 @@ def merge_pdfs(pdf_files: str, input_dir: str, output_dir: str, output_filename:
     finally:
         merger.close()
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     pdf_files = check_pdfs(INPUT_DIR)
+
     if pdf_files:
-        merge_pdfs(pdf_files, INPUT_DIR, OUTPUT_DIR, MERGED_FILE)
+        merge_pdfs(
+            [file.name for file in pdf_files],
+            INPUT_DIR,
+            OUTPUT_DIR,
+            MERGED_FILE,
+        )
     else:
         logging.info("No PDF files to merge.")
