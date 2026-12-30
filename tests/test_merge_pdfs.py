@@ -1,3 +1,4 @@
+import logging
 from pathlib import Path
 
 import PyPDF2
@@ -198,3 +199,37 @@ def test_merge_pdfs_rejects_missing_input_with_existing_output(
     # Act and Assert
     with pytest.raises(FileNotFoundError):
         merge_pdfs([missing_file, file1], output_file, overwrite=True)
+
+
+def test_merge_pdfs_logs_file_count_without_filenames(
+    sample_pdfs: tuple[Path, Path],
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Verify that merging logs the file count without exposing filenames."""
+
+    # Arrange
+    output_file = tmp_path / "merged.pdf"
+
+    caplog.set_level(logging.INFO, logger="privatepdf.merge")
+
+    # Act
+    merge_pdfs(sample_pdfs, output_file)
+
+    # Assert
+    assert output_file.exists()
+    assert "Successfully merged 2 PDF files." in caplog.messages
+
+    # Verify privacy
+    assert "File1.pdf" not in caplog.text
+    assert "File2.pdf" not in caplog.text
+    assert output_file.name not in caplog.text
+    assert str(tmp_path) not in caplog.text
+
+    # Verify logger name and log level
+    assert len(caplog.records) == 1
+
+    record = caplog.records[0]
+
+    assert record.name == "privatepdf.merge"
+    assert record.levelno == logging.INFO

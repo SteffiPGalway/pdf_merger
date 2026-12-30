@@ -4,6 +4,8 @@ from pathlib import Path
 
 from PyPDF2 import PdfMerger
 
+logger = logging.getLogger(__name__)
+
 
 def merge_pdfs(
     input_files: Sequence[Path],
@@ -52,7 +54,7 @@ def merge_pdfs(
         output_file.parent.mkdir(parents=True, exist_ok=True)
         merger.write(output_file)
 
-        logging.info("Successfully merged %d PDF files.", len(input_files))
+        logger.info("Successfully merged %d PDF files.", len(input_files))
 
     finally:
         merger.close()
