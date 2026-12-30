@@ -11,7 +11,8 @@ OUTPUT_DIR = Path("output")
 MERGED_FILE = "merged.pdf"
 OUTPUT_FILE = OUTPUT_DIR / MERGED_FILE
 
-if __name__ == "__main__":
+
+def main() -> None:
     logging.basicConfig(
         filename="merge_pdf.log",
         level=logging.INFO,
@@ -23,3 +24,7 @@ if __name__ == "__main__":
         merge_pdfs(pdf_files, OUTPUT_FILE)
     else:
         logger.info("At least two PDF files are required for merging.")
+
+
+if __name__ == "__main__":
+    main()
