@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 
 from merge_pdf import main
 

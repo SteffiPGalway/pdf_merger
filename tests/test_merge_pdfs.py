@@ -1,8 +1,8 @@
 import logging
 from pathlib import Path
 
-import PyPDF2
 import pytest
+from pypdf import PdfReader
 
 from privatepdf.merge import merge_pdfs
 
@@ -21,7 +21,7 @@ def test_merge_pdfs_preserves_page_order(
     merge_pdfs([file2, file1], output_path)
 
     # Assert
-    reader = PyPDF2.PdfReader(output_path)
+    reader = PdfReader(output_path)
 
     expected_page_sizes = [(150, 250), (100, 200)]
 
@@ -77,7 +77,7 @@ def test_merge_pdfs_overwrites_existing_output_file(
     merge_pdfs(sample_pdfs, output_file, overwrite=True)
 
     # Assert
-    reader = PyPDF2.PdfReader(output_file)
+    reader = PdfReader(output_file)
     assert len(reader.pages) == 2
 
 

@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import pytest
-from PyPDF2 import PdfWriter
+from pypdf import PdfWriter
 
 
 def create_pdf(file_path: Path, width: int, height: int) -> None:

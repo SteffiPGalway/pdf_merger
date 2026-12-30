@@ -2,7 +2,7 @@ import logging
 from collections.abc import Sequence
 from pathlib import Path
 
-from PyPDF2 import PdfMerger
+from pypdf import PdfWriter
 
 logger = logging.getLogger(__name__)
 
@@ -45,16 +45,16 @@ def merge_pdfs(
         if not overwrite:
             raise FileExistsError("Output file already exists.")
 
-    merger = PdfMerger()
+    writer = PdfWriter()
 
     try:
         for pdf_path in input_files:
-            merger.append(pdf_path)
+            writer.append(pdf_path)
 
         output_file.parent.mkdir(parents=True, exist_ok=True)
-        merger.write(output_file)
+        writer.write(output_file)
 
         logger.info("Successfully merged %d PDF files.", len(input_files))
 
     finally:
-        merger.close()
+        writer.close()
