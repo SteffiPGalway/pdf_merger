@@ -3,7 +3,8 @@ from pathlib import Path
 import PyPDF2
 import pytest
 from PyPDF2 import PdfWriter
-from merge_pdf import merge_pdfs
+
+from privatepdf.merge import merge_pdfs
 
 
 def create_pdf(file_path: Path, width: int, height: int) -> None:
@@ -35,18 +36,165 @@ def test_merge_pdfs_preserves_page_order(
 
     # Arrange
     file1, file2 = sample_pdfs
+    output_path = tmp_path / "merged.pdf"
 
     # Act
-    merge_pdfs([file2.name, file1.name], tmp_path, tmp_path, "merged.pdf")
+    merge_pdfs([file2, file1], output_path)
 
-     # Assert
-    output_path = tmp_path / "merged.pdf"
+    # Assert
     reader = PyPDF2.PdfReader(output_path)
 
     expected_page_sizes = [(150, 250), (100, 200)]
 
     actual_page_sizes = [
-        (page.mediabox.width, page.mediabox.height)
-        for page in reader.pages
+        (page.mediabox.width, page.mediabox.height) for page in reader.pages
     ]
+
     assert actual_page_sizes == expected_page_sizes
+
+
+@pytest.mark.parametrize("file_count", [0, 1])
+def test_merge_pdfs_rejects_insufficient_input_files(
+    sample_pdfs: tuple[Path, Path],
+    tmp_path: Path,
+    file_count: int,
+) -> None:
+    """Verify that merging fewer than two documents raises a ValueError."""
+
+    # Arrange
+    output_file = tmp_path / "merged.pdf"
+
+    # Act and Assert
+    with pytest.raises(ValueError):
+        merge_pdfs(sample_pdfs[:file_count], output_file)
+
+
+def test_merge_pdfs_rejects_existing_output_file(
+    sample_pdfs: tuple[Path, Path],
+    tmp_path: Path,
+) -> None:
+    """Verify that existing output files are protected by default."""
+
+    # Arrange
+    output_file = tmp_path / "merged.pdf"
+    output_file.touch()
+
+    # Act and Assert
+    with pytest.raises(FileExistsError):
+        merge_pdfs(sample_pdfs, output_file)
+
+
+def test_merge_pdfs_overwrites_existing_output_file(
+    sample_pdfs: tuple[Path, Path],
+    tmp_path: Path,
+) -> None:
+    """Verify that an existing output file can be overwritten explicitly."""
+
+    # Arrange
+    output_file = tmp_path / "merged.pdf"
+    output_file.touch()
+
+    # Act
+    merge_pdfs(sample_pdfs, output_file, overwrite=True)
+
+    # Assert
+    reader = PyPDF2.PdfReader(output_file)
+    assert len(reader.pages) == 2
+
+
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_merge_pdfs_rejects_input_file_as_output(
+    sample_pdfs: tuple[Path, Path],
+    overwrite: bool,
+) -> None:
+    """Verify that input files cannot be overwritten."""
+
+    # Arrange
+    output_file = sample_pdfs[0]
+
+    # Act and Assert
+    with pytest.raises(ValueError):
+        merge_pdfs(sample_pdfs, output_file, overwrite=overwrite)
+
+
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_merge_pdfs_rejects_hardlink_as_output(
+    sample_pdfs: tuple[Path, Path],
+    tmp_path: Path,
+    overwrite: bool,
+) -> None:
+    """Verify that hardlinks to input files cannot be used as output."""
+
+    # Arrange
+    file1 = sample_pdfs[0]
+    output_file = tmp_path / "merged.pdf"
+    output_file.hardlink_to(file1)
+
+    # Act and Assert
+    with pytest.raises(ValueError):
+        merge_pdfs(sample_pdfs, output_file, overwrite=overwrite)
+
+
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_merge_pdfs_rejects_symlink_as_output(
+    sample_pdfs: tuple[Path, Path],
+    tmp_path: Path,
+    overwrite: bool,
+) -> None:
+    """Verify that symlinks to input files cannot be used as output."""
+    # Arrange
+    file1 = sample_pdfs[0]
+    output_file = tmp_path / "merged.pdf"
+    output_file.symlink_to(file1)
+
+    # Act and Assert
+    with pytest.raises(ValueError):
+        merge_pdfs(sample_pdfs, output_file, overwrite=overwrite)
+
+
+@pytest.mark.parametrize("overwrite", [False, True])
+def test_merge_pdfs_rejects_alternative_path_as_output(
+    sample_pdfs: tuple[Path, Path],
+    tmp_path: Path,
+    overwrite: bool,
+) -> None:
+    """Verify that alternative paths to input files cannot be used as output."""
+    # Arrange
+    file1 = sample_pdfs[0]
+    output_file = tmp_path / ".." / tmp_path.name / file1.name
+
+    # Act and Assert
+    with pytest.raises(ValueError):
+        merge_pdfs(sample_pdfs, output_file, overwrite=overwrite)
+
+
+def test_merge_pdfs_rejects_missing_input_file(
+    sample_pdfs: tuple[Path, Path],
+    tmp_path: Path,
+) -> None:
+    """Verify that missing input files raise a FileNotFoundError."""
+    # Arrange
+    file1 = sample_pdfs[0]
+    missing_file = tmp_path / "missing.pdf"
+    output_file = tmp_path / "merged.pdf"
+
+    # Act and Assert
+    with pytest.raises(FileNotFoundError):
+        merge_pdfs([missing_file, file1], output_file)
+
+
+def test_merge_pdfs_rejects_missing_input_with_existing_output(
+    sample_pdfs: tuple[Path, Path],
+    tmp_path: Path,
+) -> None:
+    """Verify that missing input files raise a FileNotFoundError
+    even when overwriting an existing output file is allowed."""
+    # Arrange
+    file1 = sample_pdfs[0]
+    missing_file = tmp_path / "missing.pdf"
+    output_file = tmp_path / "merged.pdf"
+    output_file.touch()
+
+    # Act and Assert
+    with pytest.raises(FileNotFoundError):
+        merge_pdfs([missing_file, file1], output_file, overwrite=True)
