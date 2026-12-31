@@ -218,3 +218,31 @@ def test_rotate_privacy_logging(
     assert str(multipage_pdf) not in caplog.text
     assert output_file.name not in caplog.text
     assert str(output_file) not in caplog.text
+
+
+def test_rotate_pages_preserves_page_order(
+    multipage_pdf: Path,
+    tmp_path: Path,
+) -> None:
+    """Verify that rotation preserves the original page order."""
+
+    # Arrange
+    output_path = tmp_path / "rotated.pdf"
+
+    # Act
+    rotate_pages(multipage_pdf, output_path, 90, pages=[2])
+
+    # Assert
+    reader = PdfReader(output_path)
+
+    expected_page_sizes = [
+        (100, 200),
+        (150, 250),
+        (200, 300),
+    ]
+
+    actual_page_sizes = [
+        (page.mediabox.width, page.mediabox.height) for page in reader.pages
+    ]
+
+    assert actual_page_sizes == expected_page_sizes
