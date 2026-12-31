@@ -21,8 +21,8 @@ to external services.
 ## Installation
 
 ```bash
-git clone https://github.com/SteffiPGalway/pdf_merger.git
-cd pdf_merger
+git clone https://github.com/SteffiPGalway/privatepdf.git
+cd privatepdf
 
 python3 -m venv .venv
 source .venv/bin/activate
