@@ -211,3 +211,70 @@ def test_merge_pdfs_logs_file_count_without_filenames(
 
     assert record.name == "privatepdf.merge"
     assert record.levelno == logging.INFO
+
+
+def test_merge_pdfs_allows_duplicate_input_files(
+    sample_pdfs: tuple[Path, Path],
+    tmp_path: Path,
+) -> None:
+    """Verify that duplicate input documents are allowed."""
+
+    # Arrange
+    file1, file2 = sample_pdfs
+    output_path = tmp_path / "duplicate.pdf"
+
+    # Act
+    merge_pdfs([file1, file2, file1], output_path)
+
+    # Assert
+    reader = PdfReader(output_path)
+
+    expected_page_sizes = [
+        (100, 200),
+        (150, 250),
+        (100, 200),
+    ]
+
+    actual_page_sizes = [
+        (page.mediabox.width, page.mediabox.height) for page in reader.pages
+    ]
+
+    assert actual_page_sizes == expected_page_sizes
+
+
+def test_merge_pdfs_from_different_directories(
+    sample_pdfs: tuple[Path, Path],
+    tmp_path: Path,
+) -> None:
+    """Verify that PDFs from different directories can be merged."""
+
+    # Arrange
+    file1, file2 = sample_pdfs
+
+    invoice_dir = tmp_path / "invoices"
+    invoice_dir.mkdir()
+
+    booking_dir = tmp_path / "bookings"
+    booking_dir.mkdir()
+
+    file1 = file1.rename(invoice_dir / file1.name)
+    file2 = file2.rename(booking_dir / file2.name)
+
+    output_file = tmp_path / "merged.pdf"
+
+    # Act
+    merge_pdfs([file1, file2], output_file)
+
+    # Assert
+    reader = PdfReader(output_file)
+
+    expected_page_sizes = [
+        (100, 200),
+        (150, 250),
+    ]
+
+    actual_page_sizes = [
+        (page.mediabox.width, page.mediabox.height) for page in reader.pages
+    ]
+
+    assert actual_page_sizes == expected_page_sizes
