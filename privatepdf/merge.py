@@ -4,6 +4,11 @@ from pathlib import Path
 
 from pypdf import PdfWriter
 
+from privatepdf._validation import (
+    validate_input_protection,
+    validate_overwrite,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -34,16 +39,8 @@ def merge_pdfs(
     if len(input_files) < 2:
         raise ValueError("At least two input documents are required.")
 
-    if output_file in input_files:
-        raise ValueError("Output file must not be an input file.")
-
-    if output_file.exists():
-        for pdf_path in input_files:
-            if output_file.samefile(pdf_path):
-                raise ValueError("Output file must not be an input file.")
-
-        if not overwrite:
-            raise FileExistsError("Output file already exists.")
+    validate_input_protection(input_files, output_file)
+    validate_overwrite(output_file, overwrite=overwrite)
 
     writer = PdfWriter()
 
