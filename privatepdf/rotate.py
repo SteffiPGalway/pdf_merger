@@ -4,6 +4,12 @@ from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
 
+from privatepdf._validation import (
+    validate_input_protection,
+    validate_overwrite,
+    validate_page_range,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -52,20 +58,11 @@ def rotate_pages(
     if not pages:
         raise ValueError("At least one page must be selected.")
 
-    for page_number in pages:
-        if page_number < 1 or page_number > total_pages:
-            raise ValueError("Page number out of range.")
+    validate_page_range(pages, total_pages)
 
     # Validate output path
-    if output_file == input_file:
-        raise ValueError("Output file must not be an input file.")
-
-    if output_file.exists():
-        if output_file.samefile(input_file):
-            raise ValueError("Output file must not be an input file.")
-
-        if not overwrite:
-            raise FileExistsError("Output file already exists.")
+    validate_input_protection([input_file], output_file)
+    validate_overwrite(output_file, overwrite=overwrite)
 
     output_file.parent.mkdir(parents=True, exist_ok=True)
 

@@ -3,6 +3,11 @@ from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
 
+from privatepdf._validation import (
+    validate_input_protection,
+    validate_overwrite,
+)
+
 logger = logging.getLogger(__name__)
 
 
@@ -42,15 +47,8 @@ def split_pdf(
         output_file = output_dir / f"{input_file.stem}_page_{page_number}.pdf"
 
         # Validate output path
-        if output_file == input_file:
-            raise ValueError("Output file must not be an input file.")
-
-        if output_file.exists():
-            if output_file.samefile(input_file):
-                raise ValueError("Output file must not be an input file.")
-
-            if not overwrite:
-                raise FileExistsError("Output file already exists.")
+        validate_input_protection([input_file], output_file)
+        validate_overwrite(output_file, overwrite=overwrite)
 
         # Collect planned output path
         planned_output_files.append(output_file)
