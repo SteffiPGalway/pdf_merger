@@ -1,10 +1,21 @@
+import os
+from unittest.mock import MagicMock
+
 import pytest
+from pypdf import PdfReader, PdfWriter
 
 from privatepdf._validation import (
+    validate_input_file,
     validate_input_protection,
     validate_overwrite,
     validate_page_range,
+    validate_pdf_content,
 )
+from privatepdf.exceptions import EncryptedPDFError, InvalidPDFError
+
+
+def mock_pdf_reader(input_file):
+    raise PermissionError("Permission denied.")
 
 
 def test_validate_input_protection_rejects_identical_path(tmp_path):
@@ -193,3 +204,215 @@ def test_validate_page_range_rejects_invalid_pages(pages):
         match=r"^Page number out of range\.$",
     ):
         validate_page_range(pages, total_pages)
+
+
+def test_validate_input_file_accepts_regular_file(tmp_path):
+    # Arrange
+    input_file = tmp_path / "input.pdf"
+    input_file.write_bytes(b"Sample content")
+
+    # Act & Assert
+    result = validate_input_file(input_file)
+
+    assert result is None
+
+
+def test_validate_input_file_rejects_missing_file(tmp_path):
+    # Arrange
+    input_file = tmp_path / "missing.pdf"
+
+    # Act & Assert
+    with pytest.raises(FileNotFoundError):
+        validate_input_file(input_file)
+
+
+def test_validate_input_file_rejects_directory(tmp_path):
+    # Arrange
+    input_dir = tmp_path / "input_directory"
+    input_dir.mkdir()
+
+    # Act & Assert
+    with pytest.raises(
+        IsADirectoryError,
+        match=r"^Input path is a directory\.$",
+    ):
+        validate_input_file(input_dir)
+
+
+def test_validate_input_file_rejects_empty_file(tmp_path):
+    # Arrange
+    empty_file = tmp_path / "empty_file.pdf"
+    empty_file.touch()
+
+    # Act & Assert
+    with pytest.raises(
+        InvalidPDFError,
+        match=r"^Input file is empty\.$",
+    ):
+        validate_input_file(empty_file)
+
+
+@pytest.mark.skipif(
+    not hasattr(os, "mkfifo"),
+    reason="Named pipes are not supported on this platform.",
+)
+def test_validate_input_file_rejects_named_pipe(tmp_path):
+    # Arrange
+    input_pipe = tmp_path / "input.pipe"
+    os.mkfifo(input_pipe)
+
+    # Act & Assert
+    with pytest.raises(
+        InvalidPDFError,
+        match=r"^Input path is not a regular file\.$",
+    ):
+        validate_input_file(input_pipe)
+
+
+def test_validate_input_file_accepts_symlink(tmp_path):
+    # Arrange
+    input_file = tmp_path / "input.pdf"
+    input_file.write_bytes(b"Sample content")
+
+    link_file = tmp_path / "link.pdf"
+    link_file.symlink_to(input_file)
+
+    # Act
+    result = validate_input_file(link_file)
+
+    # Assert
+    assert result is None
+
+
+def test_validate_pdf_content_accepts_valid_pdf(multipage_pdf):
+    # Arrange
+    reader = validate_pdf_content(multipage_pdf)
+
+    # Act & Assert
+    try:
+        assert isinstance(reader, PdfReader)
+        assert len(reader.pages) == 3
+    finally:
+        reader.close()
+
+
+def test_validate_pdf_content_rejects_non_pdf_file(tmp_path):
+    # Arrange
+    invalid_file = tmp_path / "invalid.pdf"
+    invalid_file.write_bytes(b"This is not a PDF document.")
+
+    # Act & Assert
+    with pytest.raises(
+        InvalidPDFError,
+        match=r"^Input file is not a valid or processable PDF\.$",
+    ):
+        validate_pdf_content(invalid_file)
+
+
+def test_validate_pdf_content_rejects_corrupted_pdf(tmp_path):
+    # Arrange
+    corrupted_file = tmp_path / "corrupted.pdf"
+    corrupted_file.write_bytes(b"%PDF-1.7\n1 0 obj\n")
+
+    # Act & Assert
+    with pytest.raises(
+        InvalidPDFError,
+        match=r"^Input file is not a valid or processable PDF\.$",
+    ):
+        validate_pdf_content(corrupted_file)
+
+
+def test_validate_pdf_content_rejects_pdf_without_pages(tmp_path):
+    # Arrange
+    no_pages_file = tmp_path / "no_pages.pdf"
+    writer = PdfWriter()
+
+    try:
+        writer.write(no_pages_file)
+    finally:
+        writer.close()
+
+    # Act & Assert
+    with pytest.raises(
+        InvalidPDFError,
+        match=r"^PDF document contains no pages\.$",
+    ):
+        validate_pdf_content(no_pages_file)
+
+
+@pytest.mark.parametrize("password", ["secret", ""])
+def test_validate_pdf_content_rejects_encrypted_pdf(tmp_path, password):
+    # Arrange
+    encrypted_file = tmp_path / "encrypted.pdf"
+    writer = PdfWriter()
+
+    try:
+        writer.add_blank_page(width=100, height=200)
+        writer.encrypt(password)
+        writer.write(encrypted_file)
+    finally:
+        writer.close()
+
+    # Act & Assert
+    with pytest.raises(
+        EncryptedPDFError,
+        match=r"^Encrypted PDF documents are not supported\.$",
+    ):
+        validate_pdf_content(encrypted_file)
+
+
+def test_validate_pdf_content_propagates_permission_error(multipage_pdf, monkeypatch):
+    # Arrange
+    monkeypatch.setattr(
+        "privatepdf._validation.PdfReader",
+        mock_pdf_reader,
+    )
+
+    # Act & Assert
+    with pytest.raises(
+        PermissionError,
+        match=r"^Permission denied\.$",
+    ):
+        validate_pdf_content(multipage_pdf)
+
+
+def test_validate_pdf_content_closes_reader_on_validation_failure(
+    multipage_pdf, monkeypatch
+):
+    # Arrange
+    mock_reader = MagicMock(spec=PdfReader)
+    mock_reader.is_encrypted = True
+
+    monkeypatch.setattr(
+        "privatepdf._validation.PdfReader",
+        lambda input_file: mock_reader,
+    )
+
+    # Act & Assert
+    with pytest.raises(
+        EncryptedPDFError,
+        match=r"^Encrypted PDF documents are not supported\.$",
+    ):
+        validate_pdf_content(multipage_pdf)
+
+    # Assert
+    mock_reader.close.assert_called_once_with()
+
+
+def test_validate_pdf_content_keeps_reader_open_on_success(multipage_pdf, monkeypatch):
+    # Arrange
+    mock_reader = MagicMock(spec=PdfReader)
+    mock_reader.is_encrypted = False
+    mock_reader.pages = [MagicMock(), MagicMock(), MagicMock()]
+
+    monkeypatch.setattr(
+        "privatepdf._validation.PdfReader",
+        lambda input_file: mock_reader,
+    )
+
+    # Act
+    reader = validate_pdf_content(multipage_pdf)
+
+    # Assert
+    assert reader is mock_reader
+    mock_reader.close.assert_not_called()

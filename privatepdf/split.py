@@ -1,11 +1,13 @@
 import logging
 from pathlib import Path
 
-from pypdf import PdfReader, PdfWriter
+from pypdf import PdfWriter
 
 from privatepdf._validation import (
+    validate_input_file,
     validate_input_protection,
     validate_overwrite,
+    validate_pdf_content,
 )
 
 logger = logging.getLogger(__name__)
@@ -31,42 +33,49 @@ def split_pdf(
     Returns:
         List of generated PDF file paths in their original page order.
 
-    Raises:
+       Raises:
         ValueError: If an output file refers to the input file.
         FileExistsError: If an output file already exists and
             overwriting is not allowed.
         FileNotFoundError: If the input file does not exist.
+        IsADirectoryError: If the input path is a directory.
+        PermissionError: If the required file access is denied.
+        InvalidPDFError: If the input file is not a regular file,
+            is empty, or contains an invalid or unprocessable PDF.
+        EncryptedPDFError: If the input PDF is encrypted.
     """
-    reader = PdfReader(input_file)
-    planned_output_files: list[Path] = []
-    output_files: list[Path] = []
+    validate_input_file(input_file)
+    reader = validate_pdf_content(input_file)
 
-    # Phase 1: Prepare and validate output paths
-    for page_number in range(1, len(reader.pages) + 1):
-        # Generate output path
-        output_file = output_dir / f"{input_file.stem}_page_{page_number}.pdf"
+    try:
+        planned_output_files: list[Path] = []
+        output_files: list[Path] = []
 
-        # Validate output path
-        validate_input_protection([input_file], output_file)
-        validate_overwrite(output_file, overwrite=overwrite)
+        # Phase 1: Prepare and validate output paths
+        for page_number in range(1, len(reader.pages) + 1):
+            output_file = output_dir / f"{input_file.stem}_page_{page_number}.pdf"
 
-        # Collect planned output path
-        planned_output_files.append(output_file)
+            validate_input_protection([input_file], output_file)
+            validate_overwrite(output_file, overwrite=overwrite)
 
-    # Create output directory
-    output_dir.mkdir(parents=True, exist_ok=True)
+            planned_output_files.append(output_file)
 
-    # Phase 2: Split PDF
-    for page, output_file in zip(reader.pages, planned_output_files):
-        writer = PdfWriter()
+        output_dir.mkdir(parents=True, exist_ok=True)
 
-        try:
-            writer.add_page(page)
-            writer.write(output_file)
-        finally:
-            writer.close()
+        # Phase 2: Split PDF
+        for page, output_file in zip(reader.pages, planned_output_files):
+            writer = PdfWriter()
 
-        output_files.append(output_file)
+            try:
+                writer.add_page(page)
+                writer.write(output_file)
+            finally:
+                writer.close()
+
+            output_files.append(output_file)
+
+    finally:
+        reader.close()
 
     logger.info(
         "Successfully split PDF into %d files.",
