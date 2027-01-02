@@ -1,15 +1,20 @@
 import os
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
 from pypdf import PdfReader, PdfWriter
 
 from privatepdf._validation import (
+    validate_boolean_type,
     validate_input_file,
     validate_input_protection,
+    validate_integer_type,
     validate_overwrite,
     validate_page_range,
+    validate_path_type,
     validate_pdf_content,
+    validate_sequence_type,
 )
 from privatepdf.exceptions import EncryptedPDFError, InvalidPDFError
 
@@ -416,3 +421,139 @@ def test_validate_pdf_content_keeps_reader_open_on_success(multipage_pdf, monkey
     # Assert
     assert reader is mock_reader
     mock_reader.close.assert_not_called()
+
+
+def test_validate_path_type_accepts_path():
+    validate_path_type(Path("document.pdf"), "input_file")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "document.pdf",
+        None,
+        123,
+        3.14,
+        True,
+        ["document.pdf"],
+    ],
+)
+def test_validate_path_type_rejects_invalid_types(value):
+    with pytest.raises(
+        TypeError,
+        match=r"^input_file must be a Path object\.$",
+    ):
+        validate_path_type(value, "input_file")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        [1, 2, 3],
+        (1, 2, 3),
+        range(1, 4),
+        [],
+        (),
+        [Path("document.pdf")],
+        ["Hello", "World"],
+    ],
+)
+def test_validate_sequence_type_accepts_sequences(value):
+    validate_sequence_type(value, "pages")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        123,
+        3.14,
+        True,
+        None,
+        {1, 2, 3},
+        {"page": 1},
+    ],
+)
+def test_validate_sequence_type_rejects_non_sequences(value):
+    with pytest.raises(
+        TypeError,
+        match=r"^pages must be a sequence\.$",
+    ):
+        validate_sequence_type(value, "pages")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "123",
+        b"123",
+        "",
+        b"",
+    ],
+)
+def test_validate_sequence_type_rejects_strings_and_bytes(value):
+    with pytest.raises(
+        TypeError,
+        match=r"^pages must not be a string or bytes\.$",
+    ):
+        validate_sequence_type(value, "pages")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [1, 90, 180, 270, 0, -5],
+)
+def test_validate_integer_type_accepts_integers(value):
+    validate_integer_type(value, "rotation")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        90.0,
+        3.14,
+        "90",
+        None,
+        [90],
+        (90,),
+    ],
+)
+def test_validate_integer_type_rejects_non_integers(value):
+    with pytest.raises(
+        TypeError,
+        match=r"^rotation must be an integer\.$",
+    ):
+        validate_integer_type(value, "rotation")
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_validate_integer_type_rejects_booleans(value):
+    with pytest.raises(
+        TypeError,
+        match=r"^rotation must not be a bool\.$",
+    ):
+        validate_integer_type(value, "rotation")
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_validate_boolean_type_accepts_booleans(value):
+    validate_boolean_type(value, "overwrite")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        0,
+        1,
+        1.0,
+        "True",
+        "False",
+        None,
+        [],
+    ],
+)
+def test_validate_boolean_type_rejects_non_booleans(value):
+    with pytest.raises(
+        TypeError,
+        match=r"^overwrite must be a bool\.$",
+    ):
+        validate_boolean_type(value, "overwrite")

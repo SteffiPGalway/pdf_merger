@@ -83,3 +83,45 @@ def validate_pdf_content(input_file: Path) -> PdfReader:
     finally:
         if reader is not None and not validation_successful:
             reader.close()
+
+
+def validate_path_type(
+    value: object,
+    parameter_name: str,
+) -> None:
+    """Validate that the parameter is a Path object."""
+    if not isinstance(value, Path):
+        raise TypeError(f"{parameter_name} must be a Path object.")
+
+
+def validate_sequence_type(
+    value: object,
+    parameter_name: str,
+) -> None:
+    """Validate that the parameter is an allowed sequence."""
+    if not isinstance(value, Sequence):
+        raise TypeError(f"{parameter_name} must be a sequence.")
+
+    if isinstance(value, (str, bytes)):
+        raise TypeError(f"{parameter_name} must not be a string or bytes.")
+
+
+def validate_integer_type(
+    value: object,
+    parameter_name: str,
+) -> None:
+    """Validate that the parameter is an integer, excluding booleans."""
+    if not isinstance(value, int):
+        raise TypeError(f"{parameter_name} must be an integer.")
+
+    if isinstance(value, bool):
+        raise TypeError(f"{parameter_name} must not be a bool.")
+
+
+def validate_boolean_type(
+    value: object,
+    parameter_name: str,
+) -> None:
+    """Validate that the parameter is a boolean."""
+    if not isinstance(value, bool):
+        raise TypeError(f"{parameter_name} must be a bool.")
