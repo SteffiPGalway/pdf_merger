@@ -6,10 +6,13 @@ from pathlib import Path
 from pypdf import PdfReader, PdfWriter
 
 from privatepdf._validation import (
+    validate_boolean_type,
     validate_input_file,
     validate_input_protection,
     validate_overwrite,
+    validate_path_type,
     validate_pdf_content,
+    validate_sequence_type,
 )
 
 logger = logging.getLogger(__name__)
@@ -32,7 +35,9 @@ def merge_pdfs(
         overwrite: Whether to allow overwriting an existing output file.
             Defaults to False.
 
-        Raises:
+    Raises:
+        TypeError: If any parameter or input sequence element
+            has an invalid type.
         ValueError: If fewer than two input documents are provided
             or the output file refers to an input file.
         FileExistsError: If the output file already exists and
@@ -44,6 +49,14 @@ def merge_pdfs(
             is empty, or contains an invalid or unprocessable PDF.
         EncryptedPDFError: If an input PDF is encrypted.
     """
+    # Phase 0: Validate parameter types
+    validate_sequence_type(input_files, "input_files")
+    for pdf_path in input_files:
+        validate_path_type(pdf_path, "Each element in input_files")
+
+    validate_path_type(output_file, "output_file")
+    validate_boolean_type(overwrite, "overwrite")
+
     # Phase 1: Validate merge requirements
     if len(input_files) < 2:
         raise ValueError("At least two input documents are required.")

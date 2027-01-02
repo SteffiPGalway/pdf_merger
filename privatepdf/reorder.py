@@ -5,11 +5,15 @@ from pathlib import Path
 from pypdf import PdfWriter
 
 from privatepdf._validation import (
+    validate_boolean_type,
     validate_input_file,
     validate_input_protection,
+    validate_integer_type,
     validate_overwrite,
     validate_page_range,
+    validate_path_type,
     validate_pdf_content,
+    validate_sequence_type,
 )
 
 logger = logging.getLogger(__name__)
@@ -37,6 +41,8 @@ def reorder_pages(
             Defaults to False.
 
     Raises:
+        TypeError: If any parameter or page sequence element
+            has an invalid type.
         ValueError: If the page order is incomplete, contains
             duplicate or invalid page numbers, or the output
             refers to the input file.
@@ -49,6 +55,15 @@ def reorder_pages(
             is empty, or contains an invalid or unprocessable PDF.
         EncryptedPDFError: If the input PDF is encrypted.
     """
+    # Phase 0: Validate parameter types
+    validate_path_type(input_file, "input_file")
+    validate_path_type(output_file, "output_file")
+
+    validate_sequence_type(page_order, "page_order")
+    for page_number in page_order:
+        validate_integer_type(page_number, "Each element in page_order")
+
+    validate_boolean_type(overwrite, "overwrite")
 
     validate_input_file(input_file)
     reader = validate_pdf_content(input_file)

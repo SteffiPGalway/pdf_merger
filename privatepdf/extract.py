@@ -5,11 +5,15 @@ from pathlib import Path
 from pypdf import PdfWriter
 
 from privatepdf._validation import (
+    validate_boolean_type,
     validate_input_file,
     validate_input_protection,
+    validate_integer_type,
     validate_overwrite,
     validate_page_range,
+    validate_path_type,
     validate_pdf_content,
+    validate_sequence_type,
 )
 
 logger = logging.getLogger(__name__)
@@ -34,7 +38,9 @@ def extract_pages(
         overwrite: Whether to allow overwriting an existing output file.
             Defaults to False.
 
-        Raises:
+    Raises:
+        TypeError: If any parameter or page sequence element
+            has an invalid type.
         ValueError: If the page selection is empty, a page number
             is out of range or the output refers to the input file.
         FileExistsError: If the output file exists and overwriting
@@ -46,6 +52,15 @@ def extract_pages(
             is empty, or contains an invalid or unprocessable PDF.
         EncryptedPDFError: If the input PDF is encrypted.
     """
+    # Phase 0: Validate parameter types
+    validate_path_type(input_file, "input_file")
+    validate_path_type(output_file, "output_file")
+
+    validate_sequence_type(pages, "pages")
+    for page_number in pages:
+        validate_integer_type(page_number, "Each element in pages")
+
+    validate_boolean_type(overwrite, "overwrite")
 
     validate_input_file(input_file)
     reader = validate_pdf_content(input_file)

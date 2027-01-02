@@ -4,9 +4,11 @@ from pathlib import Path
 from pypdf import PdfWriter
 
 from privatepdf._validation import (
+    validate_boolean_type,
     validate_input_file,
     validate_input_protection,
     validate_overwrite,
+    validate_path_type,
     validate_pdf_content,
 )
 
@@ -33,7 +35,8 @@ def split_pdf(
     Returns:
         List of generated PDF file paths in their original page order.
 
-       Raises:
+    Raises:
+        TypeError: If any parameter has an invalid type.
         ValueError: If an output file refers to the input file.
         FileExistsError: If an output file already exists and
             overwriting is not allowed.
@@ -44,6 +47,11 @@ def split_pdf(
             is empty, or contains an invalid or unprocessable PDF.
         EncryptedPDFError: If the input PDF is encrypted.
     """
+    # Phase 0: Validate parameter types
+    validate_path_type(input_file, "input_file")
+    validate_path_type(output_dir, "output_dir")
+    validate_boolean_type(overwrite, "overwrite")
+
     validate_input_file(input_file)
     reader = validate_pdf_content(input_file)
 
