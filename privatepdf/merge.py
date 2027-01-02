@@ -1,12 +1,15 @@
 import logging
 from collections.abc import Sequence
+from contextlib import ExitStack
 from pathlib import Path
 
-from pypdf import PdfWriter
+from pypdf import PdfReader, PdfWriter
 
 from privatepdf._validation import (
+    validate_input_file,
     validate_input_protection,
     validate_overwrite,
+    validate_pdf_content,
 )
 
 logger = logging.getLogger(__name__)
@@ -29,29 +32,45 @@ def merge_pdfs(
         overwrite: Whether to allow overwriting an existing output file.
             Defaults to False.
 
-    Raises:
+        Raises:
         ValueError: If fewer than two input documents are provided
             or the output file refers to an input file.
         FileExistsError: If the output file already exists and
             overwriting is not allowed.
         FileNotFoundError: If an input file does not exist.
+        IsADirectoryError: If an input path is a directory.
+        PermissionError: If the required file access is denied.
+        InvalidPDFError: If an input file is not a regular file,
+            is empty, or contains an invalid or unprocessable PDF.
+        EncryptedPDFError: If an input PDF is encrypted.
     """
+    # Phase 1: Validate merge requirements
     if len(input_files) < 2:
         raise ValueError("At least two input documents are required.")
 
     validate_input_protection(input_files, output_file)
     validate_overwrite(output_file, overwrite=overwrite)
 
-    writer = PdfWriter()
+    with ExitStack() as stack:
+        readers: list[PdfReader] = []
 
-    try:
+        # Phase 2: Validate all input documents
         for pdf_path in input_files:
-            writer.append(pdf_path)
+            validate_input_file(pdf_path)
+            reader = validate_pdf_content(pdf_path)
 
+            stack.callback(reader.close)
+            readers.append(reader)
+
+        # Phase 3: Merge validated documents
+        writer = PdfWriter()
+        stack.callback(writer.close)
+
+        for reader in readers:
+            writer.append(reader)
+
+        # Phase 4: Write output document
         output_file.parent.mkdir(parents=True, exist_ok=True)
         writer.write(output_file)
 
-        logger.info("Successfully merged %d PDF files.", len(input_files))
-
-    finally:
-        writer.close()
+    logger.info("Successfully merged %d PDF files.", len(input_files))

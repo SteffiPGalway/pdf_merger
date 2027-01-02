@@ -1,9 +1,11 @@
 import logging
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
-from pypdf import PdfReader
+from pypdf import PdfReader, PdfWriter
 
+from privatepdf.exceptions import EncryptedPDFError, InvalidPDFError
 from privatepdf.merge import merge_pdfs
 
 
@@ -278,3 +280,79 @@ def test_merge_pdfs_from_different_directories(
     ]
 
     assert actual_page_sizes == expected_page_sizes
+
+
+def test_merge_pdfs_rejects_invalid_input_document(sample_pdfs, tmp_path):
+    # Arrange
+    file1, file2 = sample_pdfs
+
+    invalid_file = tmp_path / "invalid.pdf"
+    invalid_file.write_bytes(b"This is not a PDF document.")
+
+    output_file = tmp_path / "merged.pdf"
+
+    # Act & Assert
+    with pytest.raises(InvalidPDFError):
+        merge_pdfs([file1, invalid_file, file2], output_file)
+
+    # Assert
+    assert not output_file.exists()
+
+
+def test_merge_pdfs_preserves_output_on_encrypted_input(sample_pdfs, tmp_path):
+    # Arrange
+    file1, file2 = sample_pdfs
+    encrypted_file = tmp_path / "encrypted.pdf"
+
+    writer = PdfWriter()
+    try:
+        writer.add_blank_page(width=100, height=200)
+        writer.encrypt("secret")
+        writer.write(encrypted_file)
+    finally:
+        writer.close()
+
+    output_file = tmp_path / "merged.pdf"
+    merge_pdfs([file1, file2], output_file)
+    original_content = output_file.read_bytes()
+
+    # Act & Assert
+    with pytest.raises(EncryptedPDFError):
+        merge_pdfs(
+            [file1, encrypted_file, file2],
+            output_file,
+            overwrite=True,
+        )
+
+    # Assert
+    assert output_file.read_bytes() == original_content
+
+
+def test_merge_pdfs_closes_readers_on_validation_failure(
+    sample_pdfs, tmp_path, monkeypatch
+):
+    # Arrange
+    file1, file2 = sample_pdfs
+    output_file = tmp_path / "merged.pdf"
+
+    mock_reader = MagicMock(spec=PdfReader)
+
+    mock_validate = MagicMock(
+        side_effect=[
+            mock_reader,
+            InvalidPDFError("Invalid PDF document."),
+        ]
+    )
+
+    monkeypatch.setattr(
+        "privatepdf.merge.validate_pdf_content",
+        mock_validate,
+    )
+
+    # Act & Assert
+    with pytest.raises(InvalidPDFError):
+        merge_pdfs([file1, file2], output_file)
+
+    # Assert
+    mock_reader.close.assert_called_once_with()
+    assert not output_file.exists()
